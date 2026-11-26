@@ -69,7 +69,6 @@ def get_teachers_by_employee_num(employee_number: str, db: Session):
 
     return teacher_details
 
-
 def update_teacher(teacher_id:int,body:TeacherUpdate,db:Session):
 
     existing_teacher = db.query(Teacher).filter(
@@ -151,3 +150,4 @@ def delete_teacher(teacher_id:int, db:Session):
     db.commit()
 
     return None
+
