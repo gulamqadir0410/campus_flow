@@ -1,10 +1,15 @@
+from datetime import date
+
+from sqlalchemy.testing.engines import rollback_open_connections
 
 from src.academics.models import AcademicSession, SchoolClass, ClassLevel, ClassTeacherAssignment, TeachingAssignment,Subject
 from src.academics.schemas import AcademicSessionCreate, AcademicSessionUpdate, ClassLevelCreate, ClassLevelUpdate, \
-    SchoolClassCreate, SchoolClassUpdate, SubjectCreate, SubjectUpdate
+    SchoolClassCreate, SchoolClassUpdate, SubjectCreate, SubjectUpdate, ClassTeacherAssign
 from src.students.models import StudentEnrollment
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
+
+from src.teachers.models import Teacher
 
 
 #academics controllers
@@ -534,3 +539,77 @@ def delete_subject(subject_id:int,db:Session):
     db.commit()
 
     return None
+
+def assign_class_teacher(body:ClassTeacherAssign,db: Session):
+
+    existing_school_class = db.get(SchoolClass, body.school_class_id)
+
+    if not existing_school_class:
+        raise HTTPException(404,detail="class does not exist")
+
+    existing_teacher = db.get(Teacher, body.teacher_id)
+
+    if not existing_teacher:
+        raise HTTPException(404, detail=f"Teacher does not exist with id {body.teacher_id}")
+
+    if existing_teacher.employment_status != "active":
+        raise HTTPException(400, detail="Teacher is not active")
+
+    existing_status_class = db.query(ClassTeacherAssignment).filter(
+        ClassTeacherAssignment.school_class_id == body.school_class_id,
+        ClassTeacherAssignment.end_date.is_(None)
+    ).first()
+
+    if existing_status_class:
+        raise HTTPException(409,detail="Assignment already exists")
+
+    new_teaching_assignment = ClassTeacherAssignment(**body.model_dump(exclude_none=True))
+
+    try:
+        db.add(new_teaching_assignment)
+        db.commit()
+        db.refresh(new_teaching_assignment)
+        return new_teaching_assignment
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(500,detail=f"Failed to Save Teacher Assignment to database")
+
+def get_class_teachers(school_class_id:int | None, active_only:bool, db:Session):
+
+    query = db.query(ClassTeacherAssignment)
+
+    if school_class_id is not None:
+        query = query.filter(
+            ClassTeacherAssignment.school_class_id == school_class_id
+        )
+    if active_only:
+        query = query.filter(
+            ClassTeacherAssignment.end_date.is_(None)
+        )
+
+    return query.all()
+
+def end_class_teacher_assignment(assignment_id: int, db: Session):
+
+    existing_teacher_assignment = db.get(ClassTeacherAssignment,assignment_id)
+
+    if not existing_teacher_assignment:
+        raise HTTPException(404,detail="Teacher assignment not found")
+
+    if existing_teacher_assignment.end_date is not None:
+        raise HTTPException(400,detail="Assignment already ended")
+
+    if existing_teacher_assignment.start_date > date.today():
+        raise HTTPException(400, detail="Start date cannot be greater than current date")
+
+    existing_teacher_assignment.end_date = date.today()
+
+    try:
+        db.add(existing_teacher_assignment)
+        db.commit()
+        db.refresh(existing_teacher_assignment)
+        return existing_teacher_assignment
+    except Exception:
+        db.rollback()
+        raise HTTPException(500,detail="Unable to save data")

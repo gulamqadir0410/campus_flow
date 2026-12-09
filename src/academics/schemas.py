@@ -95,3 +95,17 @@ class SubjectResponse(BaseModel):
     is_active: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+class ClassTeacherAssign(BaseModel):
+    school_class_id : int
+    teacher_id: int
+    start_date: date | None = None
+
+class ClassTeacherResponse(BaseModel):
+    id: int
+    school_class_id: int
+    teacher_id: int
+    start_date: date
+    end_date : date | None
+
+    model_config = ConfigDict(from_attributes=True)

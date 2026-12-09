@@ -44,3 +44,4 @@ def transfer_student(enrollment_id: int, body: EnrollmentTransfer, db: Session =
 @enrollments_routes.patch("/{enrollment_id}/leave",status_code=status.HTTP_200_OK)
 def leave_enrollment(enrollment_id:int,body:EnrollmentLeave,db:Session = Depends(get_db)):
     return controller.leave_enrollment(enrollment_id, body, db)
+

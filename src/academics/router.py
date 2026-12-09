@@ -1,9 +1,12 @@
+from fastapi import Query
+from typing import List
+
 from fastapi import APIRouter
 from src.academics import controller
 from src.utils.db import get_db
 from src.academics.schemas import AcademicSessionCreate, AcademicSessionResponse, AcademicSessionUpdate, \
     ClassLevelCreate, ClassLevelResponse, ClassLevelUpdate, SchoolClassCreate, SchoolClassUpdate, SchoolClassResponse, \
-    SubjectResponse, SubjectCreate, SubjectUpdate
+    SubjectResponse, SubjectCreate, SubjectUpdate, ClassTeacherAssign, ClassTeacherResponse
 from sqlalchemy.orm import Session
 from fastapi import Depends,status
 
@@ -95,3 +98,16 @@ def update_subject_by_id(body:SubjectUpdate,subject_id:int, db:Session = Depends
 @academics_routes.delete("/subjects/{subject_id}",status_code=status.HTTP_204_NO_CONTENT)
 def delete_subject(subject_id:int,db:Session = Depends(get_db)):
     return controller.delete_subject(subject_id, db)
+
+@academics_routes.post("/class-teachers",response_model=ClassTeacherResponse,status_code=status.HTTP_201_CREATED)
+def assign_class_teacher(body:ClassTeacherAssign,db: Session = Depends(get_db)):
+    return controller.assign_class_teacher(body, db)
+
+@academics_routes.get("/class-teachers",response_model=List[ClassTeacherResponse],status_code=status.HTTP_200_OK)
+def get_class_teachers(school_class_id:int | None = Query(None), active_only:bool = Query(False), db:Session = Depends(get_db)):
+    return controller.get_class_teachers(school_class_id, active_only, db)
+
+@academics_routes.patch("/class-teachers/{assignment_id}/end",response_model=ClassTeacherResponse,status_code=status.HTTP_200_OK)
+def end_class_teacher_assignment(assignment_id: int, db: Session = Depends(get_db)):
+    return controller.end_class_teacher_assignment(assignment_id, db)
+
